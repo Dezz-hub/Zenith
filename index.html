@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Stockwise — Inventory Manager</title>
+  <meta name="description" content="Stockwise is an offline inventory and sales manager for tracking stock levels, low-stock alerts, barcode items, carts, sales history, printable receipts, and CSV or Excel backups." />
+  <meta name="author" content="Uncle D" />
+  <meta name="keywords" content="Stockwise, inventory manager, stock management, sales manager, barcode scanner, low stock alerts, printable receipts, CSV export, Excel export, offline PWA" />
+  <meta name="subject" content="Inventory and sales management" />
+  <meta name="category" content="Business, Inventory, Sales, Productivity" />
+  <meta name="application-name" content="Stockwise" />
+  <meta name="robots" content="index, follow" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="color-scheme" content="light" />
+
+  <!-- Social metadata -->
+  <meta property="og:title" content="Stockwise — Inventory Manager" />
+  <meta property="og:description" content="Manage inventory, sales, receipts, stock alerts and CSV or Excel exports with an installable offline app." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="icons/icon-512.png" />
+  <meta property="og:site_name" content="Stockwise" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Stockwise — Inventory Manager" />
+  <meta name="twitter:description" content="Track stock, run sales and print receipts while working offline." />
+  <meta name="twitter:image" content="icons/icon-512.png" />
+
+  <!-- Installable app (PWA) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#2b1e14" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Stockwise" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <link rel="stylesheet" href="styles2.css" />
+  <!-- SheetJS (Excel import/export). Current release from SheetJS's own CDN;
+       the service worker saves a copy so it also works offline. -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Stockwise application logic (runs after the page has loaded) -->
+  <script type="module" src="js/main.js"></script>
+</head>
+
+<body>
+
+  <!-- MASTHEAD: brand on the left, file and records actions on the right -->
+  <header class="app-header" id="app-header">
+    <div class="wrap header-inner">
+      <div class="logo">
+        <span class="logo-icon" aria-hidden="true">▦</span>
+        <span class="logo-text">Stockwise</span>
+      </div>
+      <nav class="toolbar" aria-label="Files and records">
+        <button id="btn-sales" class="tool tool-lead" type="button"><span class="tool-glyph" aria-hidden="true">☰</span>Sales</button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button id="btn-import" class="tool" type="button"><span class="tool-glyph" aria-hidden="true">↓</span>Import</button>
+        <button id="btn-export" class="tool" type="button"><span class="tool-glyph" aria-hidden="true">↑</span>Export</button>
+        <button id="btn-backup" class="tool" type="button" title="Save all items, sales and settings to a file"><span class="tool-glyph" aria-hidden="true">⛁</span>Backup</button>
+        <button id="btn-restore" class="tool" type="button" title="Load a backup file"><span class="tool-glyph" aria-hidden="true">↺</span>Restore</button>
+        <!-- Shown by js/pwa.js only when the browser can install the app -->
+        <button id="btn-install" class="tool hidden" type="button"><span class="tool-glyph" aria-hidden="true">⤓</span>Install</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- LEDGER STRIP: the day's key figures, aligned to the columns below -->
+  <section class="wrap ledger" aria-label="Stock summary">
+    <div class="ledger-stock">
+      <div class="stat">
+        <span class="stat-value" id="stat-total">0</span>
+        <span class="stat-label">Items listed</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="stat-units">0</span>
+        <span class="stat-label">Units in stock</span>
+      </div>
+      <div class="stat stat-warn">
+        <span class="stat-value" id="stat-low">0</span>
+        <span class="stat-label">Running low</span>
+      </div>
+    </div>
+    <a class="stat stat-cart" id="cart-header-pill" href="#active-sale">
+      <span class="stat-value" id="stat-cart">0</span>
+      <span class="stat-label">In this sale <span aria-hidden="true">→</span></span>
+    </a>
+  </section>
+
+  <!-- Hidden file inputs -->
+  <input type="file" id="file-input" class="file-input-hidden" accept=".csv, .xlsx, .xls" tabindex="-1" aria-hidden="true" />
+  <input type="file" id="restore-input" accept=".json,application/json" style="display: none;" />
+
+  <!-- Sales History Modal -->
+  <div id="modal-sales" class="modal-overlay hidden">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="sales-modal-title">
+      <div class="modal-header">
+        <h2 id="sales-modal-title">Sales history</h2>
+        <button class="btn-icon btn-close-modal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="sales-tabs" role="tablist" aria-label="Sales views">
+          <button type="button" class="sales-tab active" id="tab-sales-history" data-tab="history" role="tab" aria-selected="true" aria-controls="sales-history-panel">Sales</button>
+          <button type="button" class="sales-tab" id="tab-sales-profit" data-tab="profit" role="tab" aria-selected="false" aria-controls="sales-profit-panel">Profit</button>
+        </div>
+
+        <div id="sales-history-panel" role="tabpanel" aria-labelledby="tab-sales-history">
+          <div class="summary-cards figures">
+            <div class="card figure-lead"><span class="card-num" id="sales-today-total">UGX 0</span><span class="card-label">Today's takings</span></div>
+            <div class="card"><span class="card-num" id="sales-today-count">0</span><span class="card-label">Sales today</span></div>
+            <div class="card"><span class="card-num" id="sales-all-total">UGX 0</span><span class="card-label">All-time takings</span></div>
+          </div>
+
+          <input type="search" id="sales-search" class="search-box search-wide" placeholder="Search invoice no. or customer…" aria-label="Search sales" />
+
+          <div class="table-wrapper scroll-table">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Invoice</th>
+                  <th>Date</th>
+                  <th>Customer</th>
+                  <th class="num">Units</th>
+                  <th class="num">Total</th>
+                  <th class="num">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="sales-body"></tbody>
+            </table>
+            <p id="sales-empty" class="table-empty hidden">No sales recorded yet.</p>
+          </div>
+        </div>
+
+        <!-- PROFIT: revenue − cost for completed (not voided) sales -->
+        <div id="sales-profit-panel" class="hidden" role="tabpanel" aria-labelledby="tab-sales-profit">
+          <div class="profit-range">
+            <label>From <input type="date" id="profit-from" /></label>
+            <label>To <input type="date" id="profit-to" /></label>
+            <div class="profit-quick" role="group" aria-label="Quick date ranges">
+              <button type="button" class="btn-icon" data-range="today">Today</button>
+              <button type="button" class="btn-icon" data-range="7">7 days</button>
+              <button type="button" class="btn-icon" data-range="30">30 days</button>
+              <button type="button" class="btn-icon" data-range="month">This month</button>
+              <button type="button" class="btn-icon" data-range="all">All time</button>
+            </div>
+          </div>
+
+          <div class="summary-cards figures profit-cards">
+            <div class="card"><span class="card-num" id="profit-revenue">UGX 0</span><span class="card-label">Revenue</span></div>
+            <div class="card"><span class="card-num" id="profit-cost">UGX 0</span><span class="card-label">Cost of goods</span></div>
+            <div class="card figure-lead"><span class="card-num" id="profit-total">UGX 0</span><span class="card-label">Profit</span></div>
+            <div class="card"><span class="card-num" id="profit-margin">—</span><span class="card-label">Margin</span></div>
+          </div>
+          <p id="profit-note" class="profit-note hidden"></p>
+          <p class="profit-help">Revenue is selling price × quantity minus each line's share of any discount, before tax. Voided sales are left out.</p>
+
+          <h3 class="profit-heading">By product</h3>
+          <div class="table-wrapper profit-table-wrap">
+            <table class="profit-table ledger-table">
+              <thead>
+                <tr><th>Product</th><th>Units</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr>
+              </thead>
+              <tbody id="profit-products"></tbody>
+            </table>
+          </div>
+
+          <h3 class="profit-heading">By day</h3>
+          <div class="table-wrapper profit-table-wrap">
+            <table class="profit-table ledger-table">
+              <thead>
+                <tr><th>Day</th><th>Sales</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr>
+              </thead>
+              <tbody id="profit-days"></tbody>
+            </table>
+          </div>
+          <p id="profit-empty" class="table-empty hidden">No completed sales in this date range.</p>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <div class="modal-actions-start">
+          <select id="sales-export-format" class="sort-select" aria-label="Sales export format">
+            <option value="xlsx">Excel (.xlsx)</option>
+            <option value="csv">CSV (.csv)</option>
+          </select>
+          <button id="btn-export-sales" class="btn btn-secondary" type="button">Export sales</button>
+        </div>
+        <button class="btn btn-dark btn-close-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Modal for Import -->
+  <div id="modal-preview" class="modal-overlay hidden">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+      <div class="modal-header">
+        <h2 id="preview-modal-title">Check the import</h2>
+        <button class="btn-icon btn-close-modal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="summary-cards figures figures-4">
+          <div class="card"><span class="card-num" id="stat-import-total">0</span><span class="card-label">Rows in file</span></div>
+          <div class="card card-success"><span class="card-num" id="stat-valid">0</span><span class="card-label">Ready</span></div>
+          <div class="card card-warning"><span class="card-num" id="stat-duplicate">0</span><span class="card-label">Duplicates</span></div>
+          <div class="card card-danger"><span class="card-num" id="stat-invalid">0</span><span class="card-label">Invalid</span></div>
+        </div>
+
+        <fieldset class="choice-set">
+          <legend>Import mode</legend>
+          <label class="radio-label">
+            <input type="radio" name="import-mode" value="merge" checked />
+            <div>
+              <strong>Merge with existing inventory</strong>
+              <p>Sets stock and details of existing items (matched by name) to the file's values and adds new items.</p>
+            </div>
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="import-mode" value="add" />
+            <div>
+              <strong>Add quantities to stock (delivery)</strong>
+              <p>Adds the file's quantities on top of current stock, so sales already made are not undone. New items are added as usual.</p>
+            </div>
+          </label>
+          <label class="radio-label radio-danger">
+            <input type="radio" name="import-mode" value="replace" />
+            <div>
+              <strong>Replace entire inventory</strong>
+              <p>Clears current inventory and replaces it with imported data.</p>
+            </div>
+          </label>
+        </fieldset>
+
+        <p id="import-sheet-info" class="import-sheet-info"></p>
+
+        <div class="table-wrapper scroll-table">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Item name</th>
+                <th class="num">Qty</th>
+                <th class="num">Price</th>
+                <th>Status / issues</th>
+              </tr>
+            </thead>
+            <tbody id="preview-table-body">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary btn-close-modal">Cancel</button>
+        <button id="btn-confirm-import" class="btn btn-dark">Confirm &amp; import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="modal-export" class="modal-overlay hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+      <div class="modal-header">
+        <h2 id="export-modal-title">Export inventory</h2>
+        <button class="btn-icon btn-close-modal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="export-format">File format</label>
+          <select id="export-format">
+            <option value="xlsx">Excel Workbook (.xlsx)</option>
+            <option value="csv">Comma-Separated Values (.csv)</option>
+          </select>
+        </div>
+
+        <fieldset class="choice-set check-set">
+          <legend>Include these columns</legend>
+          <label><input type="checkbox" id="chk-export-prices" checked /> Item prices</label>
+          <label><input type="checkbox" id="chk-export-categories" checked /> Categories</label>
+          <label><input type="checkbox" id="chk-export-thresholds" checked /> Reorder thresholds</label>
+          <label><input type="checkbox" id="chk-export-dates" checked /> Added / modified dates</label>
+          <label><input type="checkbox" id="chk-export-barcode" checked /> Barcodes</label>
+        </fieldset>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary btn-close-modal">Cancel</button>
+        <button id="btn-confirm-export" class="btn btn-dark">Download file</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN: stock work on the left two-thirds, the active sale on the right third -->
+  <main class="wrap app-main">
+
+    <div class="stock-col">
+
+      <!-- ADD ITEM: one entry line above the ledger it feeds -->
+      <section class="panel panel-form" aria-labelledby="add-item-title">
+        <div class="panel-head">
+          <h2 class="panel-title" id="add-item-title">Add new item</h2>
+          <p class="panel-note">New stock goes straight into the inventory below.</p>
+        </div>
+        <form id="add-item-form" class="entry-grid" novalidate>
+          <div class="form-group fg-name">
+            <label for="item-name">Item name</label>
+            <input type="text" id="item-name" placeholder="e.g. USB Cables" autocomplete="off" required />
+            <span class="field-error" id="err-name"></span>
+          </div>
+
+          <div class="form-group fg-qty">
+            <label for="item-qty">Quantity</label>
+            <input type="number" id="item-qty" placeholder="0" min="0" required />
+            <span class="field-error" id="err-qty"></span>
+          </div>
+
+          <div class="form-group fg-price">
+            <label for="item-price">Unit price</label>
+            <div class="price-input-wrap">
+              <span class="price-prefix">UGX</span>
+              <input type="number" id="item-price" placeholder="0.00" min="0" step="0.01" />
+            </div>
+            <span class="field-error" id="err-price"></span>
+          </div>
+
+          <div class="form-group fg-cost">
+            <label for="item-cost">Cost price</label>
+            <div class="price-input-wrap">
+              <span class="price-prefix">UGX</span>
+              <input type="number" id="item-cost" placeholder="optional" min="0" step="0.01" />
+            </div>
+            <span class="field-error" id="err-cost"></span>
+            <p class="hint">What you paid for one. Used to work out profit.</p>
+          </div>
+
+          <div class="form-group fg-threshold">
+            <label for="low-threshold">Low stock at</label>
+            <input type="number" id="low-threshold" placeholder="5" min="1" value="5" />
+            <p class="hint">Items below this number are flagged as low stock.</p>
+          </div>
+
+          <div class="entry-actions">
+            <button type="button" class="btn btn-scan" id="scan-trigger">
+              <span class="btn-scan-icon">▣</span> Scan Barcode
+            </button>
+            <button type="submit" class="btn btn-dark btn-add-item">+ Add item</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- INVENTORY LEDGER -->
+      <section class="panel panel-table" aria-labelledby="inventory-title">
+        <div class="table-toolbar">
+          <h2 class="panel-title" id="inventory-title">Inventory</h2>
+          <div class="toolbar-actions">
+            <input type="search" id="search-input" class="search-box" placeholder="Search items…" aria-label="Search items" />
+            <select id="sort-select" class="sort-select" aria-label="Sort items">
+              <option value="name-asc">Name A→Z</option>
+              <option value="name-desc">Name Z→A</option>
+              <option value="qty-asc">Qty Low→High</option>
+              <option value="qty-desc">Qty High→Low</option>
+              <option value="date-desc">Newest First</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="low-stock-banner hidden" id="low-stock-banner">
+          <strong>Running low.</strong> Rows marked on the left edge are below their threshold.
+        </div>
+
+        <div class="table-wrapper">
+          <table id="inventory-table" class="inventory-table">
+            <thead>
+              <tr>
+                <th>Item name</th>
+                <th class="num">Qty</th>
+                <th class="num">Unit price</th>
+                <th title="Average units sold per day">Velocity</th>
+                <th>Added</th>
+                <th>Updated</th>
+                <th class="num"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="inventory-body">
+            </tbody>
+          </table>
+          <div class="empty-state hidden" id="empty-state">
+            <span class="empty-icon" aria-hidden="true">▦</span>
+            <p>No inventory items yet.<br />Use the form above to add your first item.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ACTIVE SALE: the receipt being written -->
+    <aside class="panel panel-cart" id="active-sale" aria-labelledby="cart-title">
+      <div class="cart-header">
+        <h2 class="panel-title" id="cart-title">Active sale</h2>
+        <div class="form-group cart-customer-group">
+          <label for="customer-name">Customer</label>
+          <input type="text" id="customer-name" placeholder="Walk-in customer" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="cart-table-wrap">
+        <table class="cart-table" id="cart-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Qty</th>
+              <th class="num">Price</th>
+              <th class="num">Total</th>
+              <th><span class="sr-only">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody id="cart-body">
+          </tbody>
+        </table>
+
+        <div class="cart-empty" id="cart-empty">
+          <p>Nothing in this sale yet.<br />Press <strong>+ Cart</strong> on any inventory row.</p>
+        </div>
+      </div>
+
+      <div class="cart-totals" id="cart-totals">
+        <div class="cart-total-row">
+          <span class="cart-total-label">Subtotal</span>
+          <span class="cart-total-val" id="cart-subtotal">UGX 0</span>
+        </div>
+        <div class="cart-total-row cart-discount-row">
+          <span class="cart-total-label">
+            Discount
+            <input type="text" id="discount-input" class="tax-rate-input discount-input" value="" placeholder="0" inputmode="decimal" aria-label="Discount in UGX, or a percentage such as 10%" title="UGX amount, or a percentage such as 10%" />
+          </span>
+          <span class="cart-total-val" id="cart-discount">UGX 0</span>
+        </div>
+        <div class="cart-total-row cart-tax-row">
+          <span class="cart-total-label">
+            Tax
+            <input type="number" id="tax-rate-input" class="tax-rate-input" value="0" min="0" max="100" step="0.5" aria-label="Tax rate in percent" />
+            <span class="tax-pct-label">%</span>
+          </span>
+          <span class="cart-total-val" id="cart-tax">UGX 0</span>
+        </div>
+        <div class="cart-total-row cart-grand-total-row">
+          <span class="cart-total-label">Total</span>
+          <span class="cart-total-val" id="cart-total">UGX 0</span>
+        </div>
+      </div>
+
+      <div class="cart-actions">
+        <button class="btn btn-primary btn-confirm-sale" id="cart-confirm-btn">
+          Confirm sale &amp; print invoice
+        </button>
+        <button class="btn btn-ghost btn-cart-clear" id="cart-clear-btn">
+          Clear cart
+        </button>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- EDIT MODAL -->
+  <div class="modal-overlay hidden" id="modal-overlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="edit-modal-title">Update item</h3>
+      </div>
+      <div class="modal-body edit-grid">
+        <div class="form-group span-2">
+          <label for="modal-name">Item name</label>
+          <input type="text" id="modal-name" />
+        </div>
+        <div class="form-group">
+          <label for="modal-qty">Quantity</label>
+          <input type="number" id="modal-qty" min="0" />
+        </div>
+        <div class="form-group">
+          <label for="modal-threshold">Low stock at</label>
+          <input type="number" id="modal-threshold" min="1" step="1" />
+        </div>
+        <div class="form-group">
+          <label for="modal-price">Unit price</label>
+          <div class="price-input-wrap">
+            <span class="price-prefix">UGX</span>
+            <input type="number" id="modal-price" min="0" step="0.01" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="modal-cost">Cost price</label>
+          <div class="price-input-wrap">
+            <span class="price-prefix">UGX</span>
+            <input type="number" id="modal-cost" min="0" step="0.01" placeholder="unknown" />
+          </div>
+        </div>
+        <p class="hint span-2 hint-block">Changing the cost price only affects future sales. Past profit keeps the cost saved at the time of sale.</p>
+        <div class="form-group">
+          <label for="modal-category">Category</label>
+          <input type="text" id="modal-category" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="modal-barcode">Barcode</label>
+          <input type="text" id="modal-barcode" autocomplete="off" inputmode="numeric" />
+        </div>
+        <div class="form-group span-2">
+          <label class="checkbox-label">
+            <input type="checkbox" id="modal-archived" />
+            Archived (kept in history, but can't be sold or scanned)
+          </label>
+        </div>
+        <input type="hidden" id="modal-item-id" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+        <button class="btn btn-dark" id="modal-save">Save changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARCODE SCANNER MODAL -->
+  <div class="modal-overlay hidden" id="scanner-modal">
+    <div class="modal modal-scanner" role="dialog" aria-modal="true" aria-labelledby="scanner-title">
+      <div class="scanner-header">
+        <h3 class="modal-title" id="scanner-title">Scan barcode</h3>
+        <button class="btn-icon scanner-close-btn" id="scanner-close" title="Close scanner" aria-label="Close scanner">✕</button>
+      </div>
+
+      <div class="scanner-viewfinder">
+        <video id="scanner-video" autoplay muted playsinline></video>
+        <div class="scanner-reticle">
+          <div class="scanner-line"></div>
+          <div class="scanner-corner tl"></div>
+          <div class="scanner-corner tr"></div>
+          <div class="scanner-corner bl"></div>
+          <div class="scanner-corner br"></div>
+        </div>
+      </div>
+
+      <p class="scan-status" id="scan-status">Point camera at a barcode…</p>
+
+      <div class="scanner-footer">
+        <button class="btn btn-secondary scanner-torch-btn" id="scanner-torch">
+          ☀ Torch
+        </button>
+        <div class="scanner-manual-wrap">
+          <input type="text" id="scanner-manual-input" class="scanner-manual-input"
+            placeholder="Or type barcode…" aria-label="Type a barcode" />
+          <button class="btn btn-dark" id="scanner-manual-submit">Go</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVOICE / RECEIPT MODAL -->
+  <div class="modal-overlay hidden" id="invoice-modal">
+    <div class="modal modal-invoice" id="invoice-printable" role="dialog" aria-modal="true" aria-label="Receipt">
+
+      <div class="invoice-letterhead">
+        <div class="invoice-brand">
+          <span class="invoice-brand-icon">▦</span>
+          <span class="invoice-brand-name">Stockwise</span>
+        </div>
+        <div class="invoice-meta">
+          <div class="invoice-meta-row">
+            <span class="invoice-meta-label">Invoice no.</span>
+            <span class="invoice-meta-val" id="invoice-number">INV-0000</span>
+          </div>
+          <div class="invoice-meta-row">
+            <span class="invoice-meta-label">Date</span>
+            <span class="invoice-meta-val" id="invoice-date">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="invoice-billed-to">
+        <span class="invoice-section-label">Billed to</span>
+        <span class="invoice-customer" id="invoice-customer-name">Walk-in Customer</span>
+      </div>
+
+      <div class="invoice-table-wrap">
+        <table class="invoice-table">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th class="text-right">Qty</th>
+              <th class="text-right">Unit price</th>
+              <th class="text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="invoice-items-body">
+          </tbody>
+        </table>
+      </div>
+
+      <div class="invoice-totals">
+        <div class="invoice-total-row">
+          <span>Subtotal</span>
+          <span id="invoice-subtotal">UGX 0</span>
+        </div>
+        <div class="invoice-total-row invoice-discount-line hidden" id="invoice-discount-line">
+          <span>Discount</span>
+          <span id="invoice-discount-amount">UGX 0</span>
+        </div>
+        <div class="invoice-total-row invoice-tax-line" id="invoice-tax-line">
+          <span>Tax (<span id="invoice-tax-rate">0</span>%)</span>
+          <span id="invoice-tax-amount">UGX 0</span>
+        </div>
+        <div class="invoice-total-row invoice-grand-total">
+          <span>Total due</span>
+          <span id="invoice-total">UGX 0</span>
+        </div>
+      </div>
+
+      <p class="invoice-footer-note">
+        Thank you for your business. All sales are final.<br />
+        <span class="invoice-powered">Powered by Stockwise</span>
+      </p>
+
+      <div class="invoice-actions no-print">
+        <button class="btn btn-secondary" id="invoice-close-btn">Close</button>
+        <button class="btn btn-dark" id="invoice-print-btn">⎙ Print / Save PDF</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- APP UPDATE BANNER -->
+  <div class="update-banner hidden" id="update-banner" role="status">
+    <span>A new version of Stockwise is ready.</span>
+    <button class="btn btn-primary" id="btn-update-reload" type="button">Reload</button>
+  </div>
+
+</body>
+</html>
