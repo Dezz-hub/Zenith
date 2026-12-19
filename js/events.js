@@ -17,6 +17,7 @@ import { confirmExport } from './export.js';
 import { handleSalesClick, openSales, renderSales } from './sales.js';
 import { exportSales, renderProfit, setProfitRange, showSalesTab } from './profit.js';
 import { downloadBackup, restoreBackup } from './backup.js';
+import { confirmReturn, updateReturnTotal } from './refunds.js';
 
 /* ------------------------------------------------------------------------
    Event wiring
@@ -92,6 +93,10 @@ export function bindEvents() {
   dom.salesBody.addEventListener('click', handleSalesClick);
   dom.salesSearch.addEventListener('input', renderSales);
   dom.btnExportSales.addEventListener('click', exportSales);
+  // Returns / refunds
+  dom.returnBody.addEventListener('input', updateReturnTotal);
+  dom.returnCancel.addEventListener('click', () => closeModal(dom.returnModal));
+  dom.returnConfirm.addEventListener('click', confirmReturn);
   // Profit tab
   dom.salesTabs.forEach((b) => b.addEventListener('click', () => showSalesTab(b.dataset.tab)));
   if (dom.profitFrom) {

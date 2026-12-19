@@ -40,6 +40,8 @@ export async function restoreBackup(file) {
   const sales = normalizeSales(data.sales);
   const meta = normalizeMeta(data.meta);
   meta.invoiceCounter = Math.max(Number(meta.invoiceCounter) || 0, sales.length);
+  meta.refundCounter = Math.max(Number(meta.refundCounter) || 0,
+    sales.reduce((n, s) => n + (Array.isArray(s.refunds) ? s.refunds.length : 0), 0));
   const when = data.createdAt ? fmtDate(Date.parse(data.createdAt), true) : 'an unknown date';
   if (!window.confirm(`Restore the backup from ${when}?\n\nIt has ${items.length} item(s) and ${sales.length} sale(s).\nThis REPLACES everything currently in Stockwise (${state.items.length} item(s), ${state.sales.length} sale(s)).`)) return;
   state.items = items;

@@ -155,7 +155,7 @@
             <div class="card"><span class="card-num" id="profit-margin">—</span><span class="card-label">Margin</span></div>
           </div>
           <p id="profit-note" class="profit-note hidden"></p>
-          <p class="profit-help">Revenue is selling price × quantity minus each line's share of any discount, before tax. Voided sales are left out.</p>
+          <p class="profit-help">Revenue is selling price × quantity minus each line's share of any discount, before tax. Voided sales are left out, and returned items are taken off the sale they came from. Returned items not put back in stock still count as a cost.</p>
 
           <h3 class="profit-heading">By product</h3>
           <div class="table-wrapper profit-table-wrap">
@@ -555,6 +555,53 @@
     </div>
   </div>
 
+  <!-- RETURN / REFUND MODAL: saves a refund record linked to the sale; the sale itself is kept -->
+  <div class="modal-overlay hidden" id="modal-return">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="return-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="return-modal-title">Return items</h3>
+        <button class="btn-icon btn-close-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint hint-block" id="return-sale-info"></p>
+        <div class="table-wrapper">
+          <table class="ledger-table">
+            <thead>
+              <tr><th>Item</th><th class="num">Sold</th><th class="num">Returned before</th><th class="num">Return now</th><th class="num">Refund</th></tr>
+            </thead>
+            <tbody id="return-body"></tbody>
+          </table>
+        </div>
+        <div class="edit-grid return-fields">
+          <div class="form-group span-2">
+            <label for="return-reason">Reason</label>
+            <input type="text" id="return-reason" maxlength="200" placeholder="e.g. damaged, wrong item, customer changed mind" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label for="return-method">Refund paid by</label>
+            <select id="return-method">
+              <option>Cash</option>
+              <option>Mobile Money</option>
+              <option>Card</option>
+            </select>
+          </div>
+          <div class="form-group return-restock">
+            <label class="checkbox-label">
+              <input type="checkbox" id="return-restock" checked />
+              Put the returned items back in stock
+            </label>
+          </div>
+        </div>
+        <p class="return-total">Refund to customer: <strong id="return-total">UGX 0</strong></p>
+        <p class="field-error" id="return-error" role="alert"></p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="return-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="return-confirm" type="button">Save refund &amp; print receipt</button>
+      </div>
+    </div>
+  </div>
+
   <!-- INVOICE / RECEIPT MODAL -->
   <div class="modal-overlay hidden" id="invoice-modal">
     <div class="modal modal-invoice" id="invoice-printable" role="dialog" aria-modal="true" aria-label="Receipt">
@@ -566,7 +613,7 @@
         </div>
         <div class="invoice-meta">
           <div class="invoice-meta-row">
-            <span class="invoice-meta-label">Invoice no.</span>
+            <span class="invoice-meta-label" id="invoice-number-label">Invoice no.</span>
             <span class="invoice-meta-val" id="invoice-number">INV-0000</span>
           </div>
           <div class="invoice-meta-row">
@@ -577,7 +624,7 @@
       </div>
 
       <div class="invoice-billed-to">
-        <span class="invoice-section-label">Billed to</span>
+        <span class="invoice-section-label" id="invoice-billed-label">Billed to</span>
         <span class="invoice-customer" id="invoice-customer-name">Walk-in Customer</span>
       </div>
 
@@ -610,13 +657,15 @@
           <span id="invoice-tax-amount">UGX 0</span>
         </div>
         <div class="invoice-total-row invoice-grand-total">
-          <span>Total due</span>
+          <span id="invoice-total-label">Total due</span>
           <span id="invoice-total">UGX 0</span>
         </div>
       </div>
 
+      <p class="invoice-refund-note hidden" id="invoice-refund-note"></p>
+
       <p class="invoice-footer-note">
-        Thank you for your business. All sales are final.<br />
+        Thank you for your business.<br />
         <span class="invoice-powered">Powered by Stockwise</span>
       </p>
 
