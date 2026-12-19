@@ -15,7 +15,7 @@
    ========================================================================== */
 'use strict';
 
-const CACHE_VERSION = 'stockwise-v8';
+const CACHE_VERSION = 'stockwise-v9';
 const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 
 // Without these the app cannot start, so installation fails if one is missing.
@@ -32,6 +32,7 @@ const CORE_FILES = [
   './js/inventory.js',
   './js/main.js',
   './js/profit.js',
+  './js/refunds.js',
   './js/pwa.js',
   './js/render.js',
   './js/sales.js',

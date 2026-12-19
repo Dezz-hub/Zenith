@@ -21,7 +21,7 @@ double-clicked file (`file://`). Open it through a local web address instead:
 |---|---|
 | `index.html` | The page. Loads `js/main.js` as a module. |
 | `styles2.css` | All styles. |
-| `sw.js` | Service worker (offline + install). Cache `stockwise-v8`. |
+| `sw.js` | Service worker (offline + install). Cache `stockwise-v9`. |
 | `manifest.webmanifest`, `icons/` | Install details and app icons. |
 
 ## JavaScript modules (`js/`)
@@ -40,7 +40,8 @@ double-clicked file (`file://`). Open it through a local web address instead:
 | `scanner.js` | Barcode scanner and manual barcode entry. |
 | `import.js` | CSV / Excel import with preview. |
 | `export.js` | CSV / Excel export of products. |
-| `sales.js` | Sales history, reprint, void. |
+| `sales.js` | Sales history, search, reprint, return, void (with a reason). |
+| `refunds.js` | Returns and refunds: refund records (RF-0001…) linked to the original sale, the Return screen. |
 | `profit.js` | Profit tab and sales export. |
 | `backup.js` | Backup / restore and backup reminder. |
 | `events.js` | Connects buttons and inputs to their handlers. |
