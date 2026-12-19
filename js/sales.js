@@ -15,6 +15,32 @@ import { renderProfit, setProfitRange, showSalesTab } from './profit.js';
    ------------------------------------------------------------------------ */
 const saleUnits = (sale) => (sale.items || []).reduce((n, l) => n + (Number(l.qty) || 0), 0);
 
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** All the text a sale can be found by, lower-cased: invoice, customer, cashier,
+    product names/barcodes/SKUs, the date in common formats, amounts and status. */
+function saleSearchText(sale) {
+  const parts = [sale.invoiceNo, sale.customer, sale.cashier, sale.total, saleStatus(sale)];
+  for (const line of sale.items || []) {
+    const item = findItem(line.itemId);
+    parts.push(line.name, line.barcode, line.sku, item && item.name, item && item.barcode, item && item.sku);
+  }
+  const d = new Date(sale.date);
+  if (!Number.isNaN(d.getTime())) {
+    const y = d.getFullYear(), m = pad2(d.getMonth() + 1), day = pad2(d.getDate());
+    parts.push(
+      fmtDate(sale.date, true),                                   // e.g. "19 Dec 2026, 18:40"
+      `${y}-${m}-${day}`, `${day}/${m}/${y}`, `${m}/${day}/${y}`, // 2026-12-19, 19/12/2026, 12/19/2026
+      d.toLocaleDateString(undefined, { month: 'long' }),         // "December"
+      d.toLocaleDateString(undefined, { weekday: 'long' }),       // "Saturday"
+    );
+  }
+  return normName(parts.filter((v) => v !== undefined && v !== null && v !== '').join(' | '));
+}
+
+const saleStatus = (sale) => (sale.voided ? 'voided void' : 'completed');
+const matchesAll = (text, words) => words.every((w) => text.includes(w));
+
 export function renderSales() {
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
   const live = state.sales.filter((x) => !x.voided);
@@ -23,9 +49,10 @@ export function renderSales() {
   dom.salesTodayCount.textContent = today.length.toLocaleString();
   dom.salesAllTotal.textContent = fmtMoney(round2(live.reduce((n, x) => n + (Number(x.total) || 0), 0)));
 
-  const q = normName(dom.salesSearch.value);
+  // Every word typed must appear somewhere in the sale (invoice, customer, product, date, status…)
+  const words = normName(dom.salesSearch.value).split(' ').filter(Boolean);
   const list = [...state.sales]
-    .filter((x) => !q || normName(x.invoiceNo).includes(q) || normName(x.customer).includes(q))
+    .filter((x) => !words.length || matchesAll(saleSearchText(x), words))
     .sort((a, b) => b.date - a.date);
   const cell = 'padding:8px 10px;border-bottom:1px solid #e0d6c4;';
   const rows = list.map((x) => el('tr', { style: x.voided ? 'opacity:.55;text-decoration:line-through' : '' }, [
@@ -40,7 +67,10 @@ export function renderSales() {
     ]),
   ]));
   dom.salesBody.replaceChildren(...rows);
-  dom.salesEmpty.classList.toggle('hidden', state.sales.length > 0);
+  dom.salesEmpty.textContent = state.sales.length
+    ? `No sales match "${dom.salesSearch.value.trim()}".`
+    : 'No sales recorded yet.';
+  dom.salesEmpty.classList.toggle('hidden', list.length > 0);
 }
 
 export function openSales() {

@@ -21,7 +21,7 @@ double-clicked file (`file://`). Open it through a local web address instead:
 |---|---|
 | `index.html` | The page. Loads `js/main.js` as a module. |
 | `styles2.css` | All styles. |
-| `sw.js` | Service worker (offline + install). Cache `stockwise-v7`. |
+| `sw.js` | Service worker (offline + install). Cache `stockwise-v8`. |
 | `manifest.webmanifest`, `icons/` | Install details and app icons. |
 
 ## JavaScript modules (`js/`)
