@@ -7,6 +7,7 @@ import { findItem, state } from './state.js';
 import { dom } from './dom.js';
 import { toast } from './ui.js';
 import { csvSafe, downloadBlob, manualCsv } from './export.js';
+import { returnedQty, saleRefunds } from './refunds.js';
 
 /* ------------------------------------------------------------------------
    Profit: revenue − cost of goods, for completed (not voided) sales
