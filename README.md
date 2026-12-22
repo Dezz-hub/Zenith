@@ -50,10 +50,15 @@ import and export also work offline after that.
 |---|---|
 | `index.html` | The page. Loads SheetJS, then `js/main.js` as a module. |
 | `styles2.css` | All styles. |
+<<<<<<< HEAD
 | `js/` | The app code, one ES module per area (see below). |
 | `sw.js` | Service worker for offline use and installing. |
 | `manifest.webmanifest` | App name, colours and icons used when installing. |
 | `icons/` | App icons and favicon. |
+=======
+| `sw.js` | Service worker (offline + install). Cache `stockwise-v9`. |
+| `manifest.webmanifest`, `icons/` | Install details and app icons. |
+>>>>>>> origin/main
 
 ### JavaScript modules (`js/`)
 
@@ -64,6 +69,7 @@ import and export also work offline after that.
 | `utils.js` | Small helpers: element builder, ids, parsing, money and date formatting, reading `localStorage`. |
 | `state.js` | In-memory data, data clean-up, all-or-nothing `save()`, item lookups. |
 | `dom.js` | References to page elements. |
+<<<<<<< HEAD
 | `ui.js` | Toast messages and modals. |
 | `render.js` | Header stats, inventory table, sales speed. |
 | `inventory.js` | Add, edit and delete items. |
@@ -72,6 +78,17 @@ import and export also work offline after that.
 | `import.js` | CSV and Excel import with a preview. |
 | `export.js` | CSV and Excel export of products. |
 | `sales.js` | Sales history, reprint, void. |
+=======
+| `ui.js` | Toasts and modals. |
+| `render.js` | Header stats, inventory table, sales velocity. |
+| `inventory.js` | Add item, edit, delete. |
+| `cart.js` | Active sale (POS): discount, tax, totals, confirm sale, receipt/invoice printing. |
+| `scanner.js` | Barcode scanner and manual barcode entry. |
+| `import.js` | CSV / Excel import with preview. |
+| `export.js` | CSV / Excel export of products. |
+| `sales.js` | Sales history, search, reprint, return, void (with a reason). |
+| `refunds.js` | Returns and refunds: refund records (RF-0001…) linked to the original sale, the Return screen. |
+>>>>>>> origin/main
 | `profit.js` | Profit tab and sales export. |
 | `backup.js` | Backup, restore and the backup reminder. |
 | `events.js` | Connects buttons and inputs to their handlers. |

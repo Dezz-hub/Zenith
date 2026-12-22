@@ -7,6 +7,7 @@ import { findItem, state } from './state.js';
 import { dom } from './dom.js';
 import { toast } from './ui.js';
 import { csvSafe, downloadBlob, manualCsv } from './export.js';
+import { returnedQty, saleRefunds } from './refunds.js';
 
 /* ------------------------------------------------------------------------
    Profit: revenue − cost of goods, for completed (not voided) sales
@@ -72,8 +73,17 @@ function profitReport(from, to) {
     if (to !== null && sale.date >= to) continue;
     const dk = dayKey(sale.date);
     if (!days.has(dk)) days.set(dk, Object.assign(blank(), { day: dk }));
-    for (const line of sale.items || []) {
-      const lp = lineProfit(sale, line);
+    (sale.items || []).forEach((line, i) => {
+      // Returned units are taken off the sale. Units not put back in stock still cost us, with no revenue.
+      const returned = returnedQty(sale, i);
+      const writtenOff = returnedQty(sale, i, true);
+      const kept = Math.max(0, (Number(line.qty) || 0) - returned);
+      if (!kept && !writtenOff) return;
+      const lp = lineProfit(sale, { ...line, qty: kept });
+      if (writtenOff && lp.cost !== null) {
+        lp.cost = round2(lp.cost + lp.unitCost * writtenOff);
+        lp.profit = round2(lp.revenue - lp.cost);
+      }
       const pk = line.itemId || 'name:' + normName(line.name);
       if (!products.has(pk)) {
         const item = findItem(line.itemId);
@@ -82,7 +92,7 @@ function profitReport(from, to) {
       add(total, sale, lp);
       add(products.get(pk), sale, lp);
       add(days.get(dk), sale, lp);
-    }
+    });
   }
   const finish = (b) => {
     for (const k of ['revenue', 'cost', 'profit', 'knownRevenue', 'unknownRevenue']) b[k] = round2(b[k]);
@@ -188,20 +198,40 @@ export function exportSales() {
   const format = dom.salesExportFormat.value === 'csv' ? 'csv' : 'xlsx';
   const txt = (v) => (format === 'csv' ? csvSafe(v) : v);
   const iso = (ts) => (ts ? new Date(ts).toISOString() : '');
+  const blank = {
+    'Invoice': '', 'Type': '', 'Date': '', 'Customer': '', 'Item': '', 'Qty': '', 'Unit Price (UGX)': '', 'Line Total (UGX)': '',
+    'Line Revenue after Discount (UGX)': '', 'Unit Cost (UGX)': '', 'Line Profit (UGX)': '', 'Cost Source': '',
+    'Invoice Subtotal (UGX)': '', 'Invoice Discount (UGX)': '', 'Tax %': '', 'Invoice Tax (UGX)': '', 'Invoice Total (UGX)': '',
+    'Returned Qty': '', 'Refund Amount (UGX)': '', 'Refund For': '', 'Refund Method': '', 'Restocked': '',
+    'Status': '', 'Voided At': '', 'Reason': '',
+  };
   const rows = [];
   for (const x of [...state.sales].sort((a, b) => a.date - b.date)) {
-    for (const l of x.items) {
+    x.items.forEach((l, i) => {
       const lp = lineProfit(x, l);
       rows.push({
-        'Invoice': x.invoiceNo, 'Date': iso(x.date), 'Customer': txt(x.customer || ''),
+        ...blank,
+        'Invoice': x.invoiceNo, 'Type': 'Sale', 'Date': iso(x.date), 'Customer': txt(x.customer || ''),
         'Item': txt(l.name), 'Qty': l.qty, 'Unit Price (UGX)': l.price, 'Line Total (UGX)': round2(l.price * l.qty),
         'Line Revenue after Discount (UGX)': lp.revenue,
         'Unit Cost (UGX)': lp.unitCost === null ? '' : lp.unitCost,
         'Line Profit (UGX)': lp.profit === null ? '' : lp.profit,
         'Cost Source': lp.unitCost === null ? 'Unknown' : lp.estimated ? 'Current cost (estimated)' : 'Saved at sale',
         'Invoice Subtotal (UGX)': x.subtotal, 'Invoice Discount (UGX)': x.discount || 0, 'Tax %': x.taxRate, 'Invoice Tax (UGX)': x.tax, 'Invoice Total (UGX)': x.total,
-        'Status': x.voided ? 'Voided' : 'Completed', 'Voided At': iso(x.voidedAt),
+        'Returned Qty': returnedQty(x, i) || '',
+        'Status': x.voided ? 'Voided' : 'Completed', 'Voided At': iso(x.voidedAt), 'Reason': txt(x.voidReason || ''),
       });
+    });
+    for (const r of saleRefunds(x)) {
+      for (const l of r.lines || []) {
+        rows.push({
+          ...blank,
+          'Invoice': r.refundNo, 'Type': 'Refund', 'Date': iso(r.date), 'Customer': txt(x.customer || ''),
+          'Item': txt(l.name), 'Qty': -l.qty, 'Unit Price (UGX)': l.price, 'Line Total (UGX)': -round2(l.price * l.qty),
+          'Refund Amount (UGX)': -l.amount, 'Refund For': x.invoiceNo, 'Refund Method': r.method, 'Restocked': r.restocked ? 'Yes' : 'No',
+          'Status': 'Refunded', 'Reason': txt(r.reason || ''),
+        });
+      }
     }
   }
   const filename = `stockwise-sales-${new Date().toISOString().slice(0, 10)}.${format}`;
@@ -214,7 +244,7 @@ export function exportSales() {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Sales');
       XLSX.writeFile(wb, filename, { bookType: format });
     }
-    toast(`Exported ${rows.length} sale line(s) to ${filename}.`, 'success');
+    toast(`Exported ${rows.length} sale and refund line(s) to ${filename}.`, 'success');
   } catch (err) {
     console.error('Stockwise: sales export failed', err);
     toast('Export failed.', 'error');

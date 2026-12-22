@@ -12,7 +12,7 @@ import { toast } from './ui.js';
 export const state = {
   items: load(STORAGE_KEYS.items, []),
   sales: load(STORAGE_KEYS.sales, []),
-  meta: Object.assign({ invoiceCounter: 0, taxRate: 0 }, load(STORAGE_KEYS.meta, {})),
+  meta: Object.assign({ invoiceCounter: 0, refundCounter: 0, taxRate: 0 }, load(STORAGE_KEYS.meta, {})),
   cart: [],              // [{ itemId, qty }]
   pendingBarcode: null,  // barcode scanned for an item not yet in inventory
   importRows: [],        // parsed + validated rows awaiting confirmation
@@ -47,7 +47,7 @@ export function normalizeSales(list) {
 }
 
 export function normalizeMeta(meta) {
-  return Object.assign({ invoiceCounter: 0, taxRate: 0, lastBackupAt: 0 }, meta && typeof meta === 'object' ? meta : {});
+  return Object.assign({ invoiceCounter: 0, refundCounter: 0, taxRate: 0, lastBackupAt: 0 }, meta && typeof meta === 'object' ? meta : {});
 }
 
 export function reloadFromStorage() {

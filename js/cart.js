@@ -209,7 +209,21 @@ export function confirmSale() {
 /* ------------------------------------------------------------------------
    Invoice
    ------------------------------------------------------------------------ */
+/** Receipt labels and the note under the totals (refunds / void details). */
+function setReceiptMode(refund, note) {
+  dom.invNumberLabel.textContent = refund ? 'Refund no.' : 'Invoice no.';
+  dom.invBilledLabel.textContent = refund ? 'Refunded to' : 'Billed to';
+  dom.invTotalLabel.textContent = refund ? 'Total refunded' : 'Total due';
+  dom.invRefundNote.textContent = note || '';
+  dom.invRefundNote.classList.toggle('hidden', !note);
+}
+
 export function showInvoice(sale) {
+  const refunds = Array.isArray(sale.refunds) ? sale.refunds : [];
+  const notes = [];
+  if (sale.voided) notes.push(`VOIDED ${fmtDate(sale.voidedAt, true)}${sale.voidReason ? ` — ${sale.voidReason}` : ''}.`);
+  for (const r of refunds) notes.push(`Refund ${r.refundNo} on ${fmtDate(r.date, true)}: ${fmtMoney(r.amount)} (${r.reason}).`);
+  setReceiptMode(false, notes.join(' '));
   dom.invNumber.textContent = sale.voided ? `${sale.invoiceNo} (VOID)` : sale.invoiceNo;
   dom.invDate.textContent = fmtDate(sale.date, true);
   dom.invCustomer.textContent = sale.customer;
@@ -229,6 +243,28 @@ export function showInvoice(sale) {
   dom.invTaxAmount.textContent = fmtMoney(sale.tax);
   dom.invTaxLine.classList.toggle('hidden', !sale.taxRate);
   dom.invTotal.textContent = fmtMoney(sale.total);
+  openModal(dom.invoiceModal);
+  dom.invPrint.focus();
+}
+
+/** Refund receipt: the returned lines and the money given back, pointing to the original invoice. */
+export function showRefundReceipt(sale, refund) {
+  setReceiptMode(true, `Refund for invoice ${sale.invoiceNo} (${fmtDate(sale.date, true)}). Reason: ${refund.reason}. Paid back by ${refund.method}.` +
+    (refund.restocked ? ' Items returned to stock.' : ' Items not returned to stock.'));
+  dom.invNumber.textContent = refund.refundNo;
+  dom.invDate.textContent = fmtDate(refund.date, true);
+  dom.invCustomer.textContent = sale.customer;
+  dom.invItems.replaceChildren(...refund.lines.map((l) =>
+    el('tr', {}, [
+      el('td', { text: l.name }),
+      el('td', { className: 'text-right', text: l.qty.toLocaleString() }),
+      el('td', { className: 'text-right', text: fmtMoney(l.price) }),
+      el('td', { className: 'text-right', text: fmtMoney(l.amount) }),
+    ])));
+  dom.invSubtotal.textContent = fmtMoney(refund.amount);
+  if (dom.invDiscountLine) dom.invDiscountLine.classList.add('hidden');
+  dom.invTaxLine.classList.add('hidden');
+  dom.invTotal.textContent = fmtMoney(refund.amount);
   openModal(dom.invoiceModal);
   dom.invPrint.focus();
 }

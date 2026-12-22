@@ -68,6 +68,10 @@ export const dom = {
   // invoice
   invoiceModal: $('invoice-modal'),
   invNumber: $('invoice-number'),
+  invNumberLabel: $('invoice-number-label'),
+  invBilledLabel: $('invoice-billed-label'),
+  invTotalLabel: $('invoice-total-label'),
+  invRefundNote: $('invoice-refund-note'),
   invDate: $('invoice-date'),
   invCustomer: $('invoice-customer-name'),
   invItems: $('invoice-items-body'),
@@ -111,6 +115,17 @@ export const dom = {
   salesAllTotal: $('sales-all-total'),
   salesExportFormat: $('sales-export-format'),
   btnExportSales: $('btn-export-sales'),
+  // returns / refunds
+  returnModal: $('modal-return'),
+  returnInfo: $('return-sale-info'),
+  returnBody: $('return-body'),
+  returnReason: $('return-reason'),
+  returnMethod: $('return-method'),
+  returnRestock: $('return-restock'),
+  returnTotal: $('return-total'),
+  returnError: $('return-error'),
+  returnCancel: $('return-cancel'),
+  returnConfirm: $('return-confirm'),
   // profit (inside the sales modal)
   salesTabs: document.querySelectorAll('.sales-tab'),
   salesHistoryPanel: $('sales-history-panel'),
