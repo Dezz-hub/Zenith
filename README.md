@@ -15,8 +15,14 @@ backups and planning notes are kept outside the repo.
 - **Sales (point of sale):** build a sale in the cart, apply a discount and
   tax, confirm it, then print a receipt or invoice.
 - **Barcodes:** scan with the device camera, or type a barcode by hand.
-- **Sales history:** look back at past sales, reprint a receipt, or void a sale.
-- **Profit:** see profit for a date range and export sales.
+- **Sales history:** search past sales by invoice, customer, product or date,
+  reprint a receipt, or void a sale (a reason is required).
+- **Returns and refunds:** return some or all of a sale. Each refund is saved
+  as its own record (RF-0001, RF-0002…) linked to the original sale, which is
+  never changed. You choose whether returned items go back into stock, and a
+  refund receipt is printed.
+- **Profit:** see profit for a date range, with returns taken off, and export
+  sales.
 - **Import and export:** bring products in from CSV or Excel (with a preview
   before anything is saved) and export them back out.
 - **Backup and restore:** save everything (items, sales and settings) to a
@@ -77,7 +83,8 @@ import and export also work offline after that.
 | `scanner.js` | Camera barcode scanner and manual barcode entry. |
 | `import.js` | CSV and Excel import with a preview. |
 | `export.js` | CSV and Excel export of products. |
-| `sales.js` | Sales history, reprint, void. |
+| `sales.js` | Sales history, search, reprint, return, void (with a reason). |
+| `refunds.js` | Returns and refunds: refund records linked to the original sale, and the Return screen. |
 =======
 | `ui.js` | Toasts and modals. |
 | `render.js` | Header stats, inventory table, sales velocity. |
@@ -99,7 +106,7 @@ import and export also work offline after that.
 - **Adding or renaming a module:** add it to `CORE_FILES` in `sw.js`, or the
   app will fail to install and run offline.
 - **Changing `sw.js` itself:** bump `CACHE_VERSION` (currently
-  `stockwise-v7`). Open copies of the app then show a "New version
+  `stockwise-v9`). Open copies of the app then show a "New version
   available" banner with a Reload button.
 - **Changing other app files:** no version bump needed. The service worker
   serves the cached copy first, refreshes it in the background, and the edit
