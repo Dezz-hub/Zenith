@@ -996,6 +996,11 @@ input[type="number"] {
   line-height: 1.3;
 }
 
+.cart-stock-warning {
+  display: block;
+  color: var(--danger);
+}
+
 .cart-td-price,
 .cart-td-line {
   text-align: right;
@@ -1988,11 +1993,11 @@ input[type="number"] {
    PRINT — only the receipt prints
 ================================================================ */
 @media print {
-  body > *:not(#invoice-modal) {
+  body:has(#invoice-modal:not(.hidden)) > *:not(#invoice-modal) {
     display: none !important;
   }
 
-  #invoice-modal {
+  #invoice-modal:not(.hidden) {
     display: block !important;
     position: static !important;
     background: none !important;

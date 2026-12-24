@@ -168,13 +168,6 @@ export function saveEdit() {
   item.cost = cost;
   item.updatedAt = Date.now();
 
-  // Keep the cart consistent with the new stock level
-  const line = state.cart.find((c) => c.itemId === item.id);
-  if (line && line.qty > qty) {
-    line.qty = qty;
-    toast(`Cart quantity for "${name}" reduced to match stock.`, 'warning');
-  }
-
   if (!save()) { closeModal(dom.editModal); return render(); }
   closeModal(dom.editModal);
   render();

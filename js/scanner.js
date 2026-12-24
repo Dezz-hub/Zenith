@@ -77,7 +77,7 @@ function scanLoop(session) {
       if (session !== scanner.session) return;
       const code = codes && codes[0] && codes[0].rawValue;
       if (code) handleBarcode(code);
-      else next();
+      if (session === scanner.session) next();
     })
     .catch(next);
 }
