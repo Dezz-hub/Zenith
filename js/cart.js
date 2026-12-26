@@ -3,7 +3,7 @@
    Active sale (POS): discount, totals, cart table, confirming a sale, invoice/receipt.
    ========================================================================== */
 import { el, fmtDate, fmtMoney, isLow, parseNumber, round2, uid } from './utils.js';
-import { findItem, save, state } from './state.js';
+import { findItem, reloadFromStorage, save, state } from './state.js';
 import { dom } from './dom.js';
 import { openModal, toast } from './ui.js';
 import { render } from './render.js';
@@ -38,11 +38,22 @@ export function cartTotals() {
   return { subtotal, discount: discount.amount, discountLabel: discount.label, rate, tax, total: round2(taxable + tax) };
 }
 
+function stockProblem(item, qty) {
+  if (item.archived) return "Archived, can't be sold";
+  if (item.qty <= 0) return 'Out of stock';
+  if (item.qty < qty) return `Only ${item.qty} in stock`;
+  return '';
+}
+
 export function renderCart() {
   const rows = state.cart.map((line) => {
     const item = findItem(line.itemId);
+    const problem = stockProblem(item, line.qty);
     return el('tr', { dataset: { id: item.id } }, [
-      el('td', { text: item.name, className: 'cart-td-name' }),
+      el('td', { className: 'cart-td-name' }, [
+        item.name,
+        problem ? el('small', { className: 'cart-stock-warning', text: problem }) : null,
+      ]),
       el('td', {}, [
         el('input', {
           type: 'number', className: 'cart-qty-input', min: '1', max: String(item.qty), step: '1',
@@ -80,12 +91,11 @@ export function renderCart() {
    Cart
    ------------------------------------------------------------------------ */
 export function sanitizeCart() {
-  state.cart = state.cart.filter((c) => {
-    const item = findItem(c.itemId);
-    if (!item || item.qty <= 0 || item.archived) return false;
-    c.qty = Math.min(Math.max(1, Math.trunc(c.qty)), item.qty);
-    return true;
-  });
+  const before = state.cart.length;
+  state.cart = state.cart.filter((c) => findItem(c.itemId));
+  if (state.cart.length < before) {
+    toast('An item in this sale was deleted from the inventory, so it was taken off the sale.', 'warning', 6000);
+  }
 }
 
 export function addToCart(id, qty = 1) {
@@ -117,7 +127,7 @@ export function handleCartInput(e) {
   if (!Number.isFinite(qty) || qty < 1) qty = 1;
   qty = Math.trunc(qty);
   if (qty > item.qty) {
-    qty = item.qty;
+    qty = Math.max(1, item.qty);
     toast(`Only ${item.qty} of "${item.name}" in stock.`, 'warning');
   }
   line.qty = qty;
@@ -139,15 +149,27 @@ export function clearCart() {
 }
 
 export function confirmSale() {
-  sanitizeCart();
+  if (navigator.locks) return navigator.locks.request('stockwise-sale', recordSale);
+  return recordSale();
+}
+
+function recordSale() {
   if (!state.cart.length) return toast('The cart is empty.', 'warning');
+
+  const totalOnScreen = cartTotals().total;
+  reloadFromStorage();
+  if (cartTotals().total !== totalOnScreen) {
+    render();
+    return toast('An item in this sale was changed in another tab. Check the new total, then confirm again.', 'warning', 6000);
+  }
 
   // Final stock check
   for (const line of state.cart) {
     const item = findItem(line.itemId);
-    if (!item || item.qty < line.qty) {
+    const problem = item ? stockProblem(item, line.qty) : 'No longer in the inventory';
+    if (problem) {
       render();
-      return toast(`Not enough stock for "${item ? item.name : 'an item'}".`, 'error');
+      return toast(`Sale not recorded. "${item ? item.name : 'An item'}": ${problem}. Change the quantity or remove it, then confirm again.`, 'error', 6000);
     }
   }
 
